@@ -12,24 +12,21 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val text = TextView(this).apply {
-            text = "Chiki चल रहा है"
-            textSize = 22f
-            setPadding(48, 96, 48, 48)
+        val label = TextView(this)
+        label.text = "Chiki चल रहा है"
+        label.textSize = 22f
+        label.setPadding(48, 96, 48, 48)
+
+        val settingsBtn = Button(this)
+        settingsBtn.text = "Settings"
+        settingsBtn.setOnClickListener {
+            startActivity(Intent(this, SettingsActivity::class.java))
         }
 
-        val settingsBtn = Button(this).apply {
-            text = "Settings"
-            setOnClickListener {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
-            }
-        }
-
-        val layout = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(text)
-            addView(settingsBtn)
-        }
+        val layout = LinearLayout(this)
+        layout.orientation = LinearLayout.VERTICAL
+        layout.addView(label)
+        layout.addView(settingsBtn)
 
         setContentView(layout)
     }

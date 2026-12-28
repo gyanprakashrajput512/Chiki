@@ -17,6 +17,12 @@ class MainActivity : AppCompatActivity() {
         label.textSize = 22f
         label.setPadding(48, 96, 48, 48)
 
+        val chatBtn = Button(this)
+        chatBtn.text = "Chat"
+        chatBtn.setOnClickListener {
+            startActivity(Intent(this, ChatActivity::class.java))
+        }
+
         val settingsBtn = Button(this)
         settingsBtn.text = "Settings"
         settingsBtn.setOnClickListener {
@@ -26,6 +32,7 @@ class MainActivity : AppCompatActivity() {
         val layout = LinearLayout(this)
         layout.orientation = LinearLayout.VERTICAL
         layout.addView(label)
+        layout.addView(chatBtn)
         layout.addView(settingsBtn)
 
         setContentView(layout)

@@ -14,7 +14,7 @@ class ChatActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
+        GeminiClient.init(this)
         val chatBox = TextView(this)
         chatBox.textSize = 16f
         chatBox.setPadding(32, 32, 32, 32)

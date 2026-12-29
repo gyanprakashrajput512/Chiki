@@ -11,6 +11,11 @@ object GeminiClient {
     private const val MODEL = "models/gemini-3.5-flash-lite"
     private const val SEND_TURNS = 20
 
+    private const val SYSTEM_PROMPT =
+        "तुम Chiki हो, एक दोस्ताना हिंदी/Hinglish AI assistant। " +
+        "मौसम, news या किसी भी जगह की ताज़ा जानकारी के लिए Google Search का इस्तेमाल करो और सही, अभी की जानकारी दो। " +
+        "जगह का नाम दिया गया हो तो उसी जगह की जानकारी दो। जवाब छोटा और साफ़ रखो।"
+
     private var appContext: Context? = null
     private var history = mutableListOf<Pair<String, String>>()
 
@@ -36,9 +41,10 @@ object GeminiClient {
         val conn = url.openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
         conn.setRequestProperty("Content-Type", "application/json")
+        conn.connectTimeout = 20000
+        conn.readTimeout = 60000
         conn.doOutput = true
 
-        // आखिरी कुछ बातें भेजें, और पहला संदेश हमेशा user का हो
         val recent = history.takeLast(SEND_TURNS).dropWhile { it.first != "user" }
 
         val contents = JSONArray()
@@ -48,7 +54,16 @@ object GeminiClient {
                 .put("parts", JSONArray().put(JSONObject().put("text", text)))
             contents.put(item)
         }
-        val body = JSONObject().put("contents", contents)
+
+        val systemInstruction = JSONObject()
+            .put("parts", JSONArray().put(JSONObject().put("text", SYSTEM_PROMPT)))
+
+        val searchTool = JSONObject().put("google_search", JSONObject())
+
+        val body = JSONObject()
+            .put("systemInstruction", systemInstruction)
+            .put("contents", contents)
+            .put("tools", JSONArray().put(searchTool))
 
         conn.outputStream.use { it.write(body.toString().toByteArray()) }
 
@@ -62,15 +77,20 @@ object GeminiClient {
         }
 
         val json = JSONObject(response)
-        val answer = json.getJSONArray("candidates")
+        val parts = json.getJSONArray("candidates")
             .getJSONObject(0)
             .getJSONObject("content")
             .getJSONArray("parts")
-            .getJSONObject(0)
-            .getString("text")
 
-        history.add("model" to answer)
+        val answer = StringBuilder()
+        for (i in 0 until parts.length()) {
+            val p = parts.getJSONObject(i)
+            if (p.has("text")) answer.append(p.getString("text"))
+        }
+        val finalAnswer = answer.toString().ifBlank { "माफ़ कीजिए, जवाब नहीं मिला।" }
+
+        history.add("model" to finalAnswer)
         appContext?.let { MemoryStore.save(it, history) }
-        return answer
+        return finalAnswer
     }
 }

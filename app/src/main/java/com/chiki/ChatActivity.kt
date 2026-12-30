@@ -1,9 +1,9 @@
 package com.chiki
 
-import android.content.Intent
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
+import android.content.Intent
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -19,6 +19,8 @@ class ChatActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var input: EditText
     private var tts: TextToSpeech? = null
     private val speechRequest = 101
+
+    private val wakeWords = listOf("chiki", "चिकी", "चीकी", "jarvis", "जार्विस", "जारविस")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,23 +66,76 @@ class ChatActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setContentView(layout)
     }
 
-    private fun askQuestion(question: String) {
-        val apiKey = ApiKeyStore.get(this)
-        if (apiKey.isNullOrEmpty()) {
-            chatBox.append("\n\nपहले Settings में API key डालें।")
+    private fun reply(text: String) {
+        chatBox.append("\nChiki: $text")
+        speak(text)
+    }
+
+    private fun askQuestion(raw: String) {
+        val question = stripWake(raw)
+        chatBox.append("\n\nआप: $raw")
+
+        if (question.isEmpty()) {
+            reply("जी बोलिए, मैं सुन रही हूँ।")
             return
         }
 
-        chatBox.append("\n\nआप: $question")
+        if (handleDeviceCommand(question)) return
+
+        val apiKey = ApiKeyStore.get(this)
+        if (apiKey.isNullOrEmpty()) {
+            reply("पहले Settings में API key डालें।")
+            return
+        }
+
         chatBox.append("\nChiki: सोच रहा हूँ...")
 
         thread {
             val answer = GeminiClient.ask(apiKey, question)
             runOnUiThread {
-                chatBox.append("\nChiki: $answer")
-                speak(answer)
+                reply(answer)
             }
         }
+    }
+
+    // "Chiki" या "जार्विस" से शुरू हो तो वो शब्द हटा दें
+    private fun stripWake(s: String): String {
+        val trimmed = s.trim()
+        val lower = trimmed.lowercase()
+        for (w in wakeWords) {
+            if (lower.startsWith(w)) {
+                return trimmed.substring(w.length).trim().trimStart(',', '।', '.', '!')
+            }
+        }
+        return trimmed
+    }
+
+    // फ़ोन के काम: back, home, recents। काम हुआ तो true लौटाएँ।
+    private fun handleDeviceCommand(q: String): Boolean {
+        val c = q.lowercase()
+        val isBack = listOf("back karo", "back jao", "वापस जाओ", "वापस जाओ", "पीछे जाओ").any { c.contains(it) }
+        val isHome = listOf("home jao", "home karo", "होम जाओ", "होम पर जाओ", "home screen").any { c.contains(it) }
+        val isRecent = listOf("recent kholo", "recents kholo", "recent apps", "हाल में चली ऐप्स").any { c.contains(it) }
+
+        if (!isBack && !isHome && !isRecent) return false
+
+        val service = JarvisAccessibilityService.instance
+        if (service == null) {
+            reply("यह काम करने के लिए पहले Screen control चालू करें।")
+            return true
+        }
+
+        if (isBack) {
+            service.goBack()
+            reply("ठीक है, वापस जा रही हूँ।")
+        } else if (isHome) {
+            service.goHome()
+            reply("ठीक है, होम स्क्रीन पर जा रही हूँ।")
+        } else {
+            service.openRecents()
+            reply("ठीक है, हाल में चली ऐप्स खोल रही हूँ।")
+        }
+        return true
     }
 
     private fun startListening() {
